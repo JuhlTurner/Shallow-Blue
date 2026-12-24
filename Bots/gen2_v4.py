@@ -15,9 +15,11 @@ class Weights(Enum):
     IS_DEFENDED = 2
     IS_CHECKMATE = 3
 
+MATE_SCORE = 100000000
+
 class Bot:
     def __init__(self, weights = [0.8268298942321526, 0.07805562253253272, 0.5324320602889405, 0.6138843173687217]):
-        self.name = "Gen2 V04"
+        self.name = "Gen2 V05"
         self.numberOfWins = 0.0
         self.Score = 0
         self.weights = weights
@@ -107,40 +109,46 @@ class Bot:
         return bestmove
 
     def __AlphaBetaPruning(self, board, depth_left, alpha = -9999999999, beta = 9999999999):
+        legal_moves = list(board.legal_moves)
+        if len(legal_moves) == 0:
+            if board.is_check():
+                if board.turn == self.color:
+                    return -MATE_SCORE - depth_left, None
+                return MATE_SCORE + depth_left, None
+            return 0, None
+        if board.is_insufficient_material():
+            return 0, None
         if depth_left == 0:
-            return self.__evaluateBoard(board), board
+            return self.__evaluateBoard(board), None
+        depth_left = depth_left - 1
+        if self.color == board.turn:
+            bestMove = None
+            bestScore = float('-inf')
+            for move in legal_moves:
+                board.push(move)
+                score, unused = self.__AlphaBetaPruning(board, depth_left, alpha, beta)
+                board.pop()
+                if(bestScore < score):
+                    bestScore = score
+                    bestMove = move
+                alpha = max(alpha, bestScore)
+                if beta <= alpha:
+                    break
+            return bestScore, bestMove
         else:
-            depth_left = depth_left - 1
-            if self.color == board.turn:
-                bestMove = None
-                bestScore = -999999999999999
-                for move in board.legal_moves:
-                    board.push(move)
-                    score, unused = self.__AlphaBetaPruning(board, depth_left, alpha, beta)
-                    board.pop()
-                    if(bestScore < score):
-                        bestScore = score
-                        bestMove = move
-                    #bestScore = max(bestScore, score)
-                    alpha = max(alpha, bestScore)
-                    if beta <= alpha:
-                        break
-                return bestScore, bestMove
-            else:
-                worstMove = None
-                worstScore = 999999999999999
-                for move in board.legal_moves:
-                    board.push(move)
-                    score, unused = self.__AlphaBetaPruning(board, depth_left, alpha, beta)
-                    board.pop()
-                    #worstScore = min(worstScore, score)
-                    if(worstScore > score):
-                        worstScore = score
-                        worstMove = move
-                    beta = min(beta, worstScore)
-                    if beta <= alpha:
-                        break
-                return worstScore, worstMove
+            worstMove = None
+            worstScore = float('inf')
+            for move in legal_moves:
+                board.push(move)
+                score, unused = self.__AlphaBetaPruning(board, depth_left, alpha, beta)
+                board.pop()
+                if(worstScore > score):
+                    worstScore = score
+                    worstMove = move
+                beta = min(beta, worstScore)
+                if beta <= alpha:
+                    break
+            return worstScore, worstMove
 
     def __evaluateBoard(self, board):
         ValueOfPiecesScore =   Pieces.evaluateValueOfPiecesScore(board, self.color) * self.getWeight(Weights.PICES_SCORE)
